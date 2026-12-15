@@ -324,36 +324,74 @@ class MelViewDevice:
             _LOGGER.error('data outdated, command %s failed', command)
             return False
 
-        async with ClientSession() as session:
-            req = await session.post('https://api.melview.net/api/unitcommand.aspx',
-                            cookies=self._authentication.get_cookie(),
-                            json={'unitid': self._deviceid, 'v': APIVERSION,
-                                  'commands': command, 'lc': 1})
-        if req.status == 200:
-            _LOGGER.debug('command sent to remote')
+        try:
+            async with ClientSession() as session:
+                async with session.post(
+                    'https://api.melview.net/api/unitcommand.aspx',
+                    cookies=self._authentication.get_cookie(),
+                    json={
+                        'unitid': self._deviceid,
+                        'v': APIVERSION,
+                        'commands': command,
+                        'lc': 1
+                    },
+                    timeout=15
+                ) as req:
+                    status = req.status
+                    resp = await req.json() if status == 200 else None
 
-            resp = await req.json()
-            if self._localip:
-                if 'lc' in resp:
-                    local_command = req.json()['lc']
-                    async with ClientSession() as session:
-                        req = await session.post('http://{}/smart'.format(self._localip),
-                                        data=LOCAL_DATA.format(local_command))
-                    if req.status == 200:
-                        _LOGGER.debug('command sent locally')
-                    else:
-                        _LOGGER.error('local submission failed')
-                else:
-                    _LOGGER.error('missing local command key')
+                if status == 200:
+                    _LOGGER.debug('command sent to remote')
 
-            return True
-        if req.status == 401 and retry:
-            _LOGGER.error('command send error 401 (trying to relogin)')
-            if await self._authentication.asynclogin():
-                return await self.async_send_command(command, retry=False)
-        else:
-            _LOGGER.error('unable to send command (invalid status code: %d',
-                          req.status)
+                    if self._localip:
+                        local_command = resp.get('lc')
+
+                        if local_command:
+                            try:
+                                async with session.post(
+                                    f'http://{self._localip}/smart',
+                                    data=LOCAL_DATA.format(local_command),
+                                    timeout=5
+                                ) as local_response:
+                                    if local_response.status == 200:
+                                        _LOGGER.debug('command sent locally')
+                                    else:
+                                        _LOGGER.warning(
+                                            'Local delivery returned HTTP %s',
+                                            local_response.status
+                                        )
+
+                            except (
+                                ClientError,
+                                asyncio.TimeoutError,
+                                OSError,
+                                ValueError
+                            ) as exc:
+                                _LOGGER.warning(
+                                    'Local delivery failed: %s',
+                                    type(exc).__name__
+                                )
+                        else:
+                            _LOGGER.warning('missing local command key')
+
+                    self._last_info_time_s = 0
+                    return True
+
+            if status == 401 and retry:
+                if await self._authentication.asynclogin():
+                    return await self.async_send_command(
+                        command, retry=False
+                    )
+
+            _LOGGER.error(
+                'Command failed, HTTP status %s', status
+            )
+
+        except (ClientError, asyncio.TimeoutError, OSError, ValueError) as exc:
+            _LOGGER.error(
+                'MelView command failed: %s',
+                type(exc).__name__
+            )
 
         return False
 

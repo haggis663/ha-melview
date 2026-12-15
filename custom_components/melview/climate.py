@@ -257,7 +257,7 @@ class MelViewClimate(ClimateEntity):
         if temp is not None:
             _LOGGER.debug('setting temp %d', temp)
             if await self._device.async_set_temperature(temp):
-                self._current_temp = temp
+                self._target_temp = temp
 
 
     def set_temperature(self, **kwargs):
@@ -267,7 +267,7 @@ class MelViewClimate(ClimateEntity):
         if temp is not None:
             _LOGGER.debug('setting temp %d', temp)
             if self._device.set_temperature(temp):
-                self._current_temp = temp
+                self._target_temp = temp
 
     async def async_set_fan_mode(self, fan_mode) -> None:
         """ Set the fan speed

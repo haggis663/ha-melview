@@ -113,7 +113,8 @@ class MelViewAuthentication:
             req = await session.post('https://api.melview.net/api/login.aspx',
                     json={'user': self._email, 'pass': self._password,
                           'appversion': APPVERSION},
-                    headers=HEADERS) 
+                    headers=HEADERS)
+            await req.read()  # read the body before the session closes
         if req.status == 200:
             cks = req.cookies
             if 'auth' in cks:
@@ -236,6 +237,7 @@ class MelViewDevice:
             req = await session.post('https://api.melview.net/api/unitcapabilities.aspx',
                             cookies=self._authentication.get_cookie(),
                             json={'unitid': self._deviceid, 'v': APIVERSION})
+            await req.read()  # read the body before the session closes
         if req.status == 200:
             self._caps = await req.json()
             if self._localip and 'localip' in self._caps:
@@ -263,6 +265,7 @@ class MelViewDevice:
             req = await session.post('https://api.melview.net/api/unitcommand.aspx',
                             cookies=self._authentication.get_cookie(),
                             json={'unitid': self._deviceid, 'v': APIVERSION})
+            await req.read()  # read the body before the session closes
         if req.status == 200:
             self._json = await req.json()
             if 'roomtemp' in self._json:
@@ -788,6 +791,7 @@ class MelView:
                             json={'unitid': 0},
                             headers=HEADERS,
                             cookies=self._authentication.get_cookie())
+            await req.read()  # read the body before the session closes
         if req.status == 200:
             reply = await req.json()
             for building in reply:

@@ -117,7 +117,7 @@ class MelViewClimate(ClimateEntity):
             self._target_step = 0.5
 
         self._current_temp = await self._device.async_get_room_temperature()
-        self._target_temp = self._device.get_temperature()
+        self._target_temp = await self._device.async_get_temperature()
 
         self._mode = await self._device.async_get_mode()
         self._speed = await self._device.async_get_speed()
@@ -276,7 +276,7 @@ class MelViewClimate(ClimateEntity):
         _LOGGER.debug('set fan mode: %s', speed)
         if await self._device.async_set_speed(speed):
             self._speed = speed
-            self._mode = self._device.get_mode()
+            self._mode = await self._device.async_get_mode()
             self._state = self._mode
 
 
@@ -312,7 +312,7 @@ class MelViewClimate(ClimateEntity):
         """
         _LOGGER.debug('power on')
         if await self._device.async_power_on():
-            self._mode = self._device.get_mode()
+            self._mode = await self._device.async_get_mode()
             self._state = self._mode
 
     def turn_on(self):
